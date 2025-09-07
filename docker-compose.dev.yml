@@ -1,0 +1,87 @@
+version: '3.8'
+
+services:
+  # Development version of Payment API with hot reload
+  payment-api-dev:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    container_name: payment-api-dev
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+      - "9229:9229" # Debug port
+    environment:
+      - NODE_ENV=development
+      - LOG_LEVEL=debug
+      - AUTHORIZENET_API_LOGIN_ID=${AUTHORIZENET_API_LOGIN_ID:-your_sandbox_login_id}
+      - AUTHORIZENET_TRANSACTION_KEY=${AUTHORIZENET_TRANSACTION_KEY:-your_sandbox_transaction_key}
+      - AUTHORIZENET_ENVIRONMENT=${AUTHORIZENET_ENVIRONMENT:-sandbox}
+      - WEBHOOK_SECRET=${WEBHOOK_SECRET:-your_webhook_secret_key}
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - ./logs:/app/logs
+    command: npm run start:debug
+    networks:
+      - payment-network
+    depends_on:
+      - redis
+      - postgres
+
+  # Redis for development
+  redis:
+    image: redis:7-alpine
+    container_name: payment-redis-dev
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    networks:
+      - payment-network
+
+  # PostgreSQL for development  
+  postgres:
+    image: postgres:15-alpine
+    container_name: payment-postgres-dev
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=payment_db_dev
+      - POSTGRES_USER=payment_user
+      - POSTGRES_PASSWORD=payment_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-dev-data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - payment-network
+
+  # Lightweight metrics for development
+  prometheus-dev:
+    image: prom/prometheus:latest
+    container_name: payment-prometheus-dev
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=7d'
+      - '--web.enable-lifecycle'
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-dev-data:/prometheus
+    networks:
+      - payment-network
+
+volumes:
+  postgres-dev-data:
+    driver: local
+  prometheus-dev-data:
+    driver: local
+
+networks:
+  payment-network:
+    driver: bridge

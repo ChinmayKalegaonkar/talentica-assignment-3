@@ -1,0 +1,88 @@
+# Test Authorize.Net Payment Flows
+# Make sure to update your .env file with actual sandbox credentials before testing
+
+### Test Purchase (Auth + Capture)
+POST http://localhost:3000/api/payments/purchase
+Content-Type: application/json
+
+{
+  "cardNumber": "4111111111111111",
+  "expirationDate": "12/25",
+  "cvv": "123",
+  "amount": 10.50,
+  "description": "Test Purchase Transaction",
+  "email": "test@example.com"
+}
+
+### Test Authorization Only
+POST http://localhost:3000/api/payments/authorize
+Content-Type: application/json
+
+{
+  "cardNumber": "4111111111111111",
+  "expirationDate": "12/25",
+  "cvv": "123",
+  "amount": 25.00,
+  "description": "Test Authorization",
+  "email": "test@example.com"
+}
+
+### Test Capture (use transaction ID from authorization response)
+POST http://localhost:3000/api/payments/capture
+Content-Type: application/json
+
+{
+  "originalTransactionId": "80044331272",
+  "amount": 25.00
+}
+
+### Test Cancel Authorization (use transaction ID from authorization response)
+POST http://localhost:3000/api/payments/cancel/REPLACE_WITH_TRANSACTION_ID
+
+### Test Refund (use transaction ID from completed purchase)
+POST http://localhost:3000/api/payments/refund
+Content-Type: application/json
+
+{
+  "originalTransactionId": "80044331272",
+  "amount": 10.50,
+  "lastFourDigits": "1111"
+}
+
+### Test Subscription Creation
+POST http://localhost:3000/api/payments/subscriptions
+Content-Type: application/json
+
+{
+  "cardNumber": "4111111111111111",
+  "expirationDate": "12/25",
+  "cvv": "123",
+  "amount": 29.99,
+  "description": "Monthly Subscription",
+  "email": "subscriber@example.com",
+  "firstName": "John",
+  "lastName": "Doe",
+  "intervalLength": 1,
+  "startDate": "2025-01-01",
+  "totalOccurrences": 12
+}
+
+### Test Webhook Endpoint
+POST http://localhost:3000/webhooks/authorizenet
+Content-Type: application/json
+X-ANET-Signature: sha512=TEST_SIGNATURE
+
+{
+  "notificationId": "test-notification-123",
+  "eventType": "net.payment.authcapture.succeeded",
+  "eventDate": "2025-01-07T10:30:00.000Z",
+  "webhookId": "webhook-123",
+  "payload": {
+    "responseCode": 1,
+    "authCode": "ABC123",
+    "avsResponse": "Y",
+    "authAmount": 10.50,
+    "entityName": "transaction",
+    "id": "test-transaction-456"
+  }
+}
